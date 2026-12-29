@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports - Sales & Inventory System</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>Sales & Inventory</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/dashboard" class="nav-item">📊 Dashboard</a>
+                <a href="/products" class="nav-item">📦 Products</a>
+                <a href="/sales" class="nav-item">💰 Sales</a>
+                <a href="/inventory" class="nav-item">📋 Inventory</a>
+                <a href="/reports" class="nav-item active">📈 Reports</a>
+                <a href="/forecast" class="nav-item">🔮 Sales Forecast</a>
+                <a href="/receipt" class="nav-item">🧾 Receipt Generator</a>
+                <div class="sidebar-footer">
+                    <a href="#" class="nav-item nav-logout" onclick="logout()">🚪 Logout</a>
+                </div>
+            </nav>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Header -->
+            <div class="header">
+                <h1>Reports & Analytics</h1>
+                <div class="user-info" id="userInfo">
+                    <!-- User info will be populated by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Report Controls -->
+            <div class="table-container">
+                <div class="table-header">
+                    <h3>Report Parameters</h3>
+                    <div>
+                        <button class="btn btn-primary" onclick="generateReports()">
+                            🔄 Generate Reports
+                        </button>
+                        <button class="btn btn-info" onclick="exportAllReports()">
+                            📥 Export All Reports
+                        </button>
+                    </div>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 15px; align-items: end;">
+                    <div class="form-group">
+                        <label>Report Period</label>
+                        <select id="reportPeriod" class="form-control" onchange="updateDateRange()">
+                            <option value="7">Last 7 Days</option>
+                            <option value="30" selected>Last 30 Days</option>
+                            <option value="90">Last 90 Days</option>
+                            <option value="365">Last 12 Months</option>
+                            <option value="custom">Custom Range</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group" id="startDateGroup">
+                        <label>Start Date</label>
+                        <input type="date" id="startDate" class="form-control">
+                    </div>
+                    
+                    <div class="form-group" id="endDateGroup">
+                        <label>End Date</label>
+                        <input type="date" id="endDate" class="form-control">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Report Type</label>
+                        <select id="reportType" class="form-control">
+                            <option value="all">All Reports</option>
+                            <option value="sales">Sales Report</option>
+                            <option value="inventory">Inventory Report</option>
+                            <option value="performance">Performance Report</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sales Analytics -->
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Sales Trend</h3>
+                    <canvas id="salesTrendChart" height="250"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>Revenue by Category</h3>
+                    <canvas id="categoryRevenueChart" height="250"></canvas>
+                </div>
+            </div>
+
+            <!-- Sales Report -->
+            <div class="table-container">
+                <div class="table-header">
+                    <h3>Sales Summary Report</h3>
+                    <button class="btn btn-info" onclick="exportSalesReport()">
+                        📥 Export Sales Report
+                    </button>
+                </div>
+                <table class="table" id="salesReportTable">
+                    <thead>
+                        <tr>
+                            <th>Period</th>
+                            <th>Total Sales</th>
+                            <th>Total Revenue</th>
+                            <th>Average Sale</th>
+                            <th>Top Product</th>
+                            <th>Growth</th>
+                        </tr>
+                    </thead>
+                    <tbody id="salesReportBody">
+                        <!-- Sales report data will be loaded by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Inventory Report -->
+            <div class="table-container">
+                <div class="table-header">
+                    <h3>Inventory Status Report</h3>
+                    <button class="btn btn-info" onclick="exportInventoryReport()">
+                        📥 Export Inventory Report
+                    </button>
+                </div>
+                
+                <!-- Inventory Summary -->
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px;">
+                    <div style="background: #e8f5e8; padding: 15px; border-radius: 8px; text-align: center;">
+                        <h4 style="margin: 0; color: #2e7d32;" id="totalProducts">0</h4>
+                        <p style="margin: 5px 0 0 0; color: #2e7d32;">Total Products</p>
+                    </div>
+                    <div style="background: #fff3e0; padding: 15px; border-radius: 8px; text-align: center;">
+                        <h4 style="margin: 0; color: #ef6c00;" id="lowStockItems">0</h4>
+                        <p style="margin: 5px 0 0 0; color: #ef6c00;">Low Stock Items</p>
+                    </div>
+                    <div style="background: #ffebee; padding: 15px; border-radius: 8px; text-align: center;">
+                        <h4 style="margin: 0; color: #c62828;" id="outOfStockItems">0</h4>
+                        <p style="margin: 5px 0 0 0; color: #c62828;">Out of Stock</p>
+                    </div>
+                    <div style="background: #e3f2fd; padding: 15px; border-radius: 8px; text-align: center;">
+                        <h4 style="margin: 0; color: #1565c0;" id="totalInventoryValue">$0</h4>
+                        <p style="margin: 5px 0 0 0; color: #1565c0;">Inventory Value</p>
+                    </div>
+                </div>
+
+                <table class="table" id="inventoryReportTable">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Category</th>
+                            <th>Current Stock</th>
+                            <th>Reorder Level</th>
+                            <th>Status</th>
+                            <th>Last Sale</th>
+                            <th>Turnover Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventoryReportBody">
+                        <!-- Inventory report data will be loaded by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Performance Metrics -->
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Top Performing Products</h3>
+                    <canvas id="topProductsChart" height="300"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>Sales by Payment Method</h3>
+                    <canvas id="paymentMethodChart" height="300"></canvas>
+                </div>
+            </div>
+
+            <!-- Employee Performance -->
+            <div class="table-container">
+                <div class="table-header">
+                    <h3>Employee Performance Report</h3>
+                    <button class="btn btn-info" onclick="exportPerformanceReport()">
+                        📥 Export Performance Report
+                    </button>
+                </div>
+                <table class="table" id="performanceReportTable">
+                    <thead>
+                        <tr>
+                            <th>Employee</th>
+                            <th>Total Sales</th>
+                            <th>Total Revenue</th>
+                            <th>Average Sale</th>
+                            <th>Sales Count</th>
+                            <th>Performance</th>
+                        </tr>
+                    </thead>
+                    <tbody id="performanceReportBody">
+                        <!-- Performance report data will be loaded by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let salesData = [];
+        let inventoryData = [];
+        let employeeData = [];
+        let charts = {};
+
+        // Add authentication check function
+        async function checkAuthentication() {
+            try {
+                const response = await fetch('/api/check-auth');
+                const data = await response.json();
+                
+                if (!data.authenticated) {
+                    localStorage.removeItem('currentUser');
+                    window.location.href = '/';
+                    return false;
+                }
+                
+                localStorage.setItem('currentUser', JSON.stringify(data.user));
+                return true;
+                
+            } catch (error) {
+                console.error('Auth check failed:', error);
+                const user = localStorage.getItem('currentUser');
+                if (!user) {
+                    window.location.href = '/';
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', async function() {
+            const isAuthenticated = await checkAuthentication();
+            if (isAuthenticated) {
+                console.log('Reports page loaded successfully');
+                loadUserInfo();
+                setDefaultDates();
+                generateReports();
+            }
+        });
+
+        function loadUserInfo() {
+            const user = JSON.parse(localStorage.getItem('currentUser'));
+            if (user) {
+                document.getElementById('userInfo').innerHTML = `
+                    <span>Welcome, <strong>${user.username}</strong></span>
+                    <span class="badge badge-info">${user.role}</span>
+                `;
+            }
+        }
+
+        async function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                try {
+                    const response = await fetch('/logout', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        }
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        localStorage.removeItem('currentUser');
+                        sessionStorage.clear();
+                        window.location.href = '/?logout=' + Date.now();
+                    } else {
+                        localStorage.removeItem('currentUser');
+                        sessionStorage.clear();
+                        window.location.href = '/';
+                    }
+                } catch (error) {
+                    console.error('Logout error:', error);
+                    localStorage.removeItem('currentUser');
+                    sessionStorage.clear();
+                    window.location.href = '/';
+                }
+            }
+        }
+
+        function setDefaultDates() {
+            const today = new Date().toISOString().split('T')[0];
+            const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+            
+            document.getElementById('startDate').value = thirtyDaysAgo;
+            document.getElementById('endDate').value = today;
+            
+            updateDateRange();
+        }
+
+        function updateDateRange() {
+            const period = document.getElementById('reportPeriod').value;
+            const startDateGroup = document.getElementById('startDateGroup');
+            const endDateGroup = document.getElementById('endDateGroup');
+            
+            if (period === 'custom') {
+                startDateGroup.style.display = 'block';
+                endDateGroup.style.display = 'block';
+            } else {
+                startDateGroup.style.display = 'none';
+                endDateGroup.style.display = 'none';
+                
+                const days = parseInt(period);
+                const endDate = new Date();
+                const startDate = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+                
+                document.getElementById('startDate').value = startDate.toISOString().split('T')[0];
+                document.getElementById('endDate').value = endDate.toISOString().split('T')[0];
+            }
+        }
+
+        function generateReports() {
+            // Show loading state
+            showAlert('Generating reports...', 'info');
+            
+            // Simulate data loading
+            setTimeout(() => {
+                loadReportData();
+                renderCharts();
+                updateReports();
+                showAlert('Reports generated successfully!', 'success');
+            }, 1500);
+        }
+
+        function loadReportData() {
+            // Generate mock sales data
+            salesData = generateMockSalesData();
+            
+            // Generate mock inventory data
+            inventoryData = generateMockInventoryData();
+            
+            // Generate mock employee performance data
+            employeeData = generateMockEmployeeData();
+        }
+
+        function generateMockSalesData() {
+            const sales = [];
+            const categories = ['Electronics', 'Clothing', 'Home & Kitchen', 'Books', 'Sports & Outdoors'];
+            const products = [];
+            
+            // Generate products
+            for (let i = 1; i <= 20; i++) {
+                products.push({
+                    id: i,
+                    name: `Product ${i}`,
+                    category: categories[Math.floor(Math.random() * categories.length)],
+                    price: (Math.random() * 500 + 10).toFixed(2)
+                });
+            }
+            
+            // Generate sales for the last 30 days
+            for (let i = 0; i < 200; i++) {
+                const product = products[Math.floor(Math.random() * products.length)];
+                const quantity = Math.floor(Math.random() * 3) + 1;
+                const saleDate = new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000);
+                
+                sales.push({
+                    id: i + 1,
+                    product_id: product.id,
+                    product_name: product.name,
+                    category: product.category,
+                    quantity: quantity,
+                    unit_price: parseFloat(product.price),
+                    total_amount: quantity * parseFloat(product.price),
+                    sale_date: saleDate,
+                    payment_method: ['cash', 'card', 'digital'][Math.floor(Math.random() * 3)],
+                    employee_id: Math.floor(Math.random() * 5) + 1
+                });
+            }
+            
+            return sales;
+        }
+
+        function generateMockInventoryData() {
+            const inventory = [];
+            const categories = ['Electronics', 'Clothing', 'Home & Kitchen', 'Books', 'Sports & Outdoors'];
+            
+            for (let i = 1; i <= 50; i++) {
+                const category = categories[Math.floor(Math.random() * categories.length)];
+                const quantity = Math.floor(Math.random() * 100);
+                const reorderLevel = 10;
+                const costPrice = (Math.random() * 100 + 5).toFixed(2);
+                
+                // Random last sale date (some products might not have sales)
+                const lastSale = Math.random() > 0.2 ? 
+                    new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000) : null;
+                
+                inventory.push({
+                    product_id: i,
+                    name: `Product ${i}`,
+                    category: category,
+                    current_stock: quantity,
+                    reorder_level: reorderLevel,
+                    cost_price: parseFloat(costPrice),
+                    inventory_value: quantity * parseFloat(costPrice),
+                    status: quantity === 0 ? 'Out of Stock' : 
+                           quantity <= reorderLevel ? 'Low Stock' : 'In Stock',
+                    last_sale: lastSale,
+                    total_sold: Math.floor(Math.random() * 50)
+                });
+            }
+            
+            return inventory;
+        }
+
+        function generateMockEmployeeData() {
+            const employees = [
+                { id: 1, name: 'John Smith' },
+                { id: 2, name: 'Sarah Johnson' },
+                { id: 3, name: 'Mike Davis' },
+                { id: 4, name: 'Emily Wilson' },
+                { id: 5, name: 'David Brown' }
+            ];
+            
+            return employees.map(emp => {
+                const employeeSales = salesData.filter(s => s.employee_id === emp.id);
+                const totalRevenue = employeeSales.reduce((sum, s) => sum + s.total_amount, 0);
+                const salesCount = employeeSales.length;
+                const averageSale = salesCount > 0 ? totalRevenue / salesCount : 0;
+                
+                return {
+                    ...emp,
+                    total_sales: salesCount,
+                    total_revenue: totalRevenue,
+                    average_sale: averageSale,
+                    performance: salesCount > 40 ? 'Excellent' : 
+                                salesCount > 25 ? 'Good' : 
+                                salesCount > 15 ? 'Average' : 'Needs Improvement'
+                };
+            });
+        }
+
+        function renderCharts() {
+            renderSalesTrendChart();
+            renderCategoryRevenueChart();
+            renderTopProductsChart();
+            renderPaymentMethodChart();
+        }
+
+        function renderSalesTrendChart() {
+            const ctx = document.getElementById('salesTrendChart').getContext('2d');
+            
+            // Destroy existing chart
+            if (charts.salesTrend) {
+                charts.salesTrend.destroy();
+            }
+            
+            // Group sales by date
+            const dailySales = {};
+            salesData.forEach(sale => {
+                const date = sale.sale_date.toISOString().split('T')[0];
+                if (!dailySales[date]) {
+                    dailySales[date] = 0;
+                }
+                dailySales[date] += sale.total_amount;
+            });
+            
+            // Convert to arrays for chart
+            const dates = Object.keys(dailySales).sort();
+            const revenues = dates.map(date => dailySales[date]);
+            
+            charts.salesTrend = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: 'Daily Revenue',
+                        data: revenues,
+                        borderColor: '#4361ee',
+                        backgroundColor: 'rgba(67, 97, 238, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        title: {
+                            display: true,
+                            text: 'Daily Sales Revenue'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '$' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderCategoryRevenueChart() {
+            const ctx = document.getElementById('categoryRevenueChart').getContext('2d');
+            
+            if (charts.categoryRevenue) {
+                charts.categoryRevenue.destroy();
+            }
+            
+            // Calculate revenue by category
+            const categoryRevenue = {};
+            salesData.forEach(sale => {
+                if (!categoryRevenue[sale.category]) {
+                    categoryRevenue[sale.category] = 0;
+                }
+                categoryRevenue[sale.category] += sale.total_amount;
+            });
+            
+            const categories = Object.keys(categoryRevenue);
+            const revenues = Object.values(categoryRevenue);
+            
+            charts.categoryRevenue = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: categories,
+                    datasets: [{
+                        data: revenues,
+                        backgroundColor: [
+                            '#4361ee', '#7209b7', '#4cc9f0', '#f72585', '#f8961e',
+                            '#2a9d8f', '#e9c46a', '#e76f51', '#264653', '#2a9d8f'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'right'
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderTopProductsChart() {
+            const ctx = document.getElementById('topProductsChart').getContext('2d');
+            
+            if (charts.topProducts) {
+                charts.topProducts.destroy();
+            }
+            
+            // Calculate top products by quantity sold
+            const productSales = {};
+            salesData.forEach(sale => {
+                if (!productSales[sale.product_name]) {
+                    productSales[sale.product_name] = 0;
+                }
+                productSales[sale.product_name] += sale.quantity;
+            });
+            
+            // Get top 10 products
+            const topProducts = Object.entries(productSales)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10);
+            
+            const productNames = topProducts.map(p => p[0]);
+            const quantities = topProducts.map(p => p[1]);
+            
+            charts.topProducts = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: productNames,
+                    datasets: [{
+                        label: 'Units Sold',
+                        data: quantities,
+                        backgroundColor: '#4361ee',
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderPaymentMethodChart() {
+            const ctx = document.getElementById('paymentMethodChart').getContext('2d');
+            
+            if (charts.paymentMethod) {
+                charts.paymentMethod.destroy();
+            }
+            
+            // Calculate sales by payment method
+            const paymentMethods = {};
+            salesData.forEach(sale => {
+                if (!paymentMethods[sale.payment_method]) {
+                    paymentMethods[sale.payment_method] = 0;
+                }
+                paymentMethods[sale.payment_method]++;
+            });
+            
+            const methods = Object.keys(paymentMethods);
+            const counts = Object.values(paymentMethods);
+            
+            charts.paymentMethod = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: methods.map(m => m.charAt(0).toUpperCase() + m.slice(1)),
+                    datasets: [{
+                        data: counts,
+                        backgroundColor: [
+                            '#4cc9f0', '#7209b7', '#f8961e'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'right'
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateReports() {
+            updateSalesReport();
+            updateInventoryReport();
+            updatePerformanceReport();
+        }
+
+        function updateSalesReport() {
+            const totalSales = salesData.length;
+            const totalRevenue = salesData.reduce((sum, sale) => sum + sale.total_amount, 0);
+            const averageSale = totalSales > 0 ? totalRevenue / totalSales : 0;
+            
+            // Find top product
+            const productSales = {};
+            salesData.forEach(sale => {
+                if (!productSales[sale.product_name]) {
+                    productSales[sale.product_name] = 0;
+                }
+                productSales[sale.product_name] += sale.quantity;
+            });
+            
+            const topProduct = Object.entries(productSales)
+                .sort((a, b) => b[1] - a[1])[0];
+            
+            const tbody = document.getElementById('salesReportBody');
+            tbody.innerHTML = `
+                <tr>
+                    <td>Last 30 Days</td>
+                    <td>${totalSales}</td>
+                    <td>$${totalRevenue.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                    <td>$${averageSale.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                    <td>${topProduct ? topProduct[0] : 'N/A'} (${topProduct ? topProduct[1] : 0} units)</td>
+                    <td><span class="badge badge-success">+12.5%</span></td>
+                </tr>
+            `;
+        }
+
+        function updateInventoryReport() {
+            const totalProducts = inventoryData.length;
+            const lowStockItems = inventoryData.filter(p => p.status === 'Low Stock').length;
+            const outOfStockItems = inventoryData.filter(p => p.status === 'Out of Stock').length;
+            const totalInventoryValue = inventoryData.reduce((sum, p) => sum + p.inventory_value, 0);
+            
+            // Update summary
+            document.getElementById('totalProducts').textContent = totalProducts;
+            document.getElementById('lowStockItems').textContent = lowStockItems;
+            document.getElementById('outOfStockItems').textContent = outOfStockItems;
+            document.getElementById('totalInventoryValue').textContent = 
+                `$${totalInventoryValue.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+            
+            // Update table
+            const tbody = document.getElementById('inventoryReportBody');
+            tbody.innerHTML = inventoryData.map(product => {
+                let statusBadge = '';
+                if (product.status === 'Out of Stock') {
+                    statusBadge = 'badge-danger';
+                } else if (product.status === 'Low Stock') {
+                    statusBadge = 'badge-warning';
+                } else {
+                    statusBadge = 'badge-success';
+                }
+                
+                const turnoverRate = product.total_sold > 0 ? 
+                    (product.total_sold / (product.current_stock + product.total_sold)).toFixed(2) : '0.00';
+                
+                return `
+                    <tr>
+                        <td>${product.name}</td>
+                        <td>${product.category}</td>
+                        <td>${product.current_stock}</td>
+                        <td>${product.reorder_level}</td>
+                        <td><span class="badge ${statusBadge}">${product.status}</span></td>
+                        <td>${product.last_sale ? product.last_sale.toLocaleDateString() : 'No sales'}</td>
+                        <td>${turnoverRate}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updatePerformanceReport() {
+            const tbody = document.getElementById('performanceReportBody');
+            tbody.innerHTML = employeeData.map(emp => {
+                let performanceBadge = '';
+                if (emp.performance === 'Excellent') {
+                    performanceBadge = 'badge-success';
+                } else if (emp.performance === 'Good') {
+                    performanceBadge = 'badge-info';
+                } else if (emp.performance === 'Average') {
+                    performanceBadge = 'badge-warning';
+                } else {
+                    performanceBadge = 'badge-danger';
+                }
+                
+                return `
+                    <tr>
+                        <td>${emp.name}</td>
+                        <td>${emp.total_sales}</td>
+                        <td>$${emp.total_revenue.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                        <td>$${emp.average_sale.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                        <td>${emp.total_sales}</td>
+                        <td><span class="badge ${performanceBadge}">${emp.performance}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function exportAllReports() {
+            showAlert('Exporting all reports...', 'info');
+            setTimeout(() => {
+                showAlert('All reports exported successfully!', 'success');
+            }, 1000);
+        }
+
+        function exportSalesReport() {
+            const csvContent = [
+                ['Period', 'Total Sales', 'Total Revenue', 'Average Sale', 'Top Product', 'Growth'],
+                ['Last 30 Days', 
+                 salesData.length,
+                 `$${salesData.reduce((sum, s) => sum + s.total_amount, 0).toFixed(2)}`,
+                 `$${(salesData.reduce((sum, s) => sum + s.total_amount, 0) / salesData.length).toFixed(2)}`,
+                 'Product 1',
+                 '+12.5%'
+                ]
+            ].map(row => row.join(',')).join('\n');
+            
+            downloadCSV(csvContent, 'sales_report');
+            showAlert('Sales report exported successfully!', 'success');
+        }
+
+        function exportInventoryReport() {
+            const csvContent = [
+                ['Product', 'Category', 'Current Stock', 'Reorder Level', 'Status', 'Inventory Value'],
+                ...inventoryData.map(p => [
+                    p.name,
+                    p.category,
+                    p.current_stock,
+                    p.reorder_level,
+                    p.status,
+                    `$${p.inventory_value.toFixed(2)}`
+                ])
+            ].map(row => row.join(',')).join('\n');
+            
+            downloadCSV(csvContent, 'inventory_report');
+            showAlert('Inventory report exported successfully!', 'success');
+        }
+
+        function exportPerformanceReport() {
+            const csvContent = [
+                ['Employee', 'Total Sales', 'Total Revenue', 'Average Sale', 'Performance'],
+                ...employeeData.map(emp => [
+                    emp.name,
+                    emp.total_sales,
+                    `$${emp.total_revenue.toFixed(2)}`,
+                    `$${emp.average_sale.toFixed(2)}`,
+                    emp.performance
+                ])
+            ].map(row => row.join(',')).join('\n');
+            
+            downloadCSV(csvContent, 'performance_report');
+            showAlert('Performance report exported successfully!', 'success');
+        }
+
+        function downloadCSV(content, filename) {
+            const blob = new Blob([content], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${filename}_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+        }
+
+        function showAlert(message, type) {
+            // Remove existing alerts
+            const existingAlerts = document.querySelectorAll('.alert');
+            existingAlerts.forEach(alert => alert.remove());
+            
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type}`;
+            alert.textContent = message;
+            
+            document.querySelector('.main-content').insertBefore(alert, document.querySelector('.main-content').firstChild);
+            
+            setTimeout(() => {
+                alert.remove();
+            }, 5000);
+        }
+    </script>
+</body>
+</html>

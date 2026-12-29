@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products - Sales & Inventory System</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>Sales & Inventory</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/dashboard" class="nav-item">📊 Dashboard</a>
+                <a href="/products" class="nav-item active">📦 Products</a>
+                <a href="/sales" class="nav-item">💰 Sales</a>
+                <a href="/inventory" class="nav-item">📋 Inventory</a>
+                <a href="/reports" class="nav-item">📈 Reports</a>
+                <a href="/forecast" class="nav-item">🔮 Sales Forecast</a>
+                <a href="/receipt" class="nav-item">🧾 Receipt Generator</a>
+                <div class="sidebar-footer">
+                    <a href="#" class="nav-item nav-logout" onclick="logout()">🚪 Logout</a>
+                </div>
+            </nav>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Header -->
+            <div class="header">
+                <div class="header-title">
+                    <h1>Product Management</h1>
+                </div>
+                <div class="user-info" id="userInfo">
+                    <!-- User info will be populated by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Products Content -->
+            <div class="table-container">
+                <div class="table-header">
+                    <h3>All Products</h3>
+                    <div>
+                        <button class="btn btn-primary" onclick="openProductModal()">
+                            + Add Product
+                        </button>
+                        <button class="btn btn-info" onclick="exportProducts()">
+                            📥 Export CSV
+                        </button>
+                        <button class="btn btn-warning" onclick="testApiConnection()">
+                            🔧 Test API
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Search and Filters -->
+                <div style="margin-bottom: 20px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 15px; align-items: end;">
+                        <div>
+                            <label>Search Products</label>
+                            <input type="text" id="searchProducts" class="form-control" 
+                                   placeholder="Search by name, category, or SKU..." 
+                                   onkeyup="filterProducts()">
+                        </div>
+                        <div>
+                            <label>Category Filter</label>
+                            <select id="categoryFilter" class="form-control" onchange="filterProducts()">
+                                <option value="">All Categories</option>
+                                <option value="Electronics">Electronics</option>
+                                <option value="Clothing">Clothing</option>
+                                <option value="Home & Kitchen">Home & Kitchen</option>
+                                <option value="Books">Books</option>
+                                <option value="Sports & Outdoors">Sports & Outdoors</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>Stock Status</label>
+                            <select id="stockFilter" class="form-control" onchange="filterProducts()">
+                                <option value="">All Stock</option>
+                                <option value="low">Low Stock</option>
+                                <option value="out">Out of Stock</option>
+                                <option value="in">In Stock</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <table class="table" id="productsTable">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Category</th>
+                            <th>SKU</th>
+                            <th>Price</th>
+                            <th>Cost</th>
+                            <th>Quantity</th>
+                            <th>Reorder Level</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productsTableBody">
+                        <!-- Products will be loaded by JavaScript -->
+                    </tbody>
+                </table>
+
+                <!-- Pagination -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px;">
+                    <div>
+                        <span id="paginationInfo">Showing 0 of 0 products</span>
+                    </div>
+                    <div>
+                        <button class="btn btn-outline" onclick="changePage(-1)" id="prevBtn" disabled>Previous</button>
+                        <span style="margin: 0 15px;" id="pageInfo">Page 1 of 1</span>
+                        <button class="btn btn-outline" onclick="changePage(1)" id="nextBtn" disabled>Next</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Stats -->
+            <div class="stats-grid" style="margin-top: 20px;">
+                <div class="stat-card">
+                    <h3 id="totalProductsCount">0</h3>
+                    <p>Total Products</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="lowStockCount">0</h3>
+                    <p>Low Stock Items</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="outOfStockCount">0</h3>
+                    <p>Out of Stock</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="totalInventoryValue">$0</h3>
+                    <p>Inventory Value</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Modal -->
+    <div id="productModal" class="form-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="productModalTitle">Add New Product</h3>
+                <button class="close-modal" onclick="closeProductModal()">&times;</button>
+            </div>
+            <form id="productForm" onsubmit="handleProductSubmit(event)">
+                <div class="form-group">
+                    <label>Product Name *</label>
+                    <input type="text" id="productName" name="name" class="form-control" required>
+                </div>
+                
+                <div class="form-group">
+                    <label>Category *</label>
+                    <select id="productCategory" name="category" class="form-control" required>
+                        <option value="">Select Category</option>
+                        <option value="Electronics">Electronics</option>
+                        <option value="Clothing">Clothing</option>
+                        <option value="Home & Kitchen">Home & Kitchen</option>
+                        <option value="Books">Books</option>
+                        <option value="Sports & Outdoors">Sports & Outdoors</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea id="productDescription" name="description" class="form-control" rows="3" 
+                              placeholder="Product description..."></textarea>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label>Price ($) *</label>
+                        <input type="number" id="productPrice" name="price" class="form-control" 
+                               step="0.01" min="0" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Cost Price ($) *</label>
+                        <input type="number" id="productCost" name="cost_price" class="form-control" 
+                               step="0.01" min="0" required>
+                    </div>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label>Quantity *</label>
+                        <input type="number" id="productQuantity" name="quantity" class="form-control" 
+                               min="0" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Reorder Level *</label>
+                        <input type="number" id="productReorderLevel" name="reorder_level" 
+                               class="form-control" min="0" value="10" required>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>SKU (Stock Keeping Unit)</label>
+                    <input type="text" id="productSKU" name="sku" class="form-control" 
+                           placeholder="Auto-generated if empty">
+                </div>
+                
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button type="submit" class="btn btn-primary" style="flex: 1;">
+                        <span id="submitButtonText">Save Product</span>
+                    </button>
+                    <button type="button" class="btn btn-outline" onclick="closeProductModal()">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteModal" class="form-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Confirm Delete</h3>
+                <button class="close-modal" onclick="closeDeleteModal()">&times;</button>
+            </div>
+            <div style="padding: 20px 0;">
+                <p>Are you sure you want to delete this product? This action cannot be undone.</p>
+                <p><strong id="deleteProductName"></strong></p>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-danger" onclick="confirmDelete()" style="flex: 1;">
+                    Delete Product
+                </button>
+                <button class="btn btn-outline" onclick="closeDeleteModal()">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let allProducts = [];
+        let filteredProducts = [];
+        let currentPage = 1;
+        const productsPerPage = 10;
+        let currentEditingId = null;
+        let currentDeletingId = null;
+
+        // Add authentication check function
+        async function checkAuthentication() {
+            try {
+                const response = await fetch('/api/check-auth');
+                const data = await response.json();
+                
+                if (!data.authenticated) {
+                    localStorage.removeItem('currentUser');
+                    window.location.href = '/';
+                    return false;
+                }
+                
+                localStorage.setItem('currentUser', JSON.stringify(data.user));
+                return true;
+                
+            } catch (error) {
+                console.error('Auth check failed:', error);
+                const user = localStorage.getItem('currentUser');
+                if (!user) {
+                    window.location.href = '/';
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', async function() {
+            const isAuthenticated = await checkAuthentication();
+            if (isAuthenticated) {
+                console.log('Products page loaded successfully');
+                loadUserInfo();
+                loadProducts();
+            }
+        });
+
+        function loadUserInfo() {
+            const user = JSON.parse(localStorage.getItem('currentUser'));
+            if (user) {
+                document.getElementById('userInfo').innerHTML = `
+                    <span>Welcome, <strong>${user.username}</strong></span>
+                    <span class="badge badge-info">${user.role}</span>
+                `;
+            }
+        }
+
+        async function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                try {
+                    const response = await fetch('/logout', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        }
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        localStorage.removeItem('currentUser');
+                        sessionStorage.clear();
+                        window.location.href = '/?logout=' + Date.now();
+                    } else {
+                        localStorage.removeItem('currentUser');
+                        sessionStorage.clear();
+                        window.location.href = '/';
+                    }
+                } catch (error) {
+                    console.error('Logout error:', error);
+                    localStorage.removeItem('currentUser');
+                    sessionStorage.clear();
+                    window.location.href = '/';
+                }
+            }
+        }
+
+        async function loadProducts() {
+            try {
+                // Show loading state
+                document.getElementById('productsTableBody').innerHTML = 
+                    '<tr><td colspan="10" style="text-align: center; padding: 40px;">Loading products...</td></tr>';
+                
+                console.log('🔄 Fetching products from API...');
+                
+                // Try to fetch from API first
+                const response = await fetch('/api/products');
+                
+                console.log('📦 API Response status:', response.status);
+                
+                if (!response.ok) {
+                    throw new Error(`API returned ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                console.log('📦 API response data received:', data);
+                
+                // Check if we got valid data
+                if (Array.isArray(data) && data.length > 0) {
+                    allProducts = data;
+                    console.log(`✅ Loaded ${allProducts.length} REAL products from API`);
+                    showAlert(`Loaded ${allProducts.length} products from database`, 'success');
+                } else {
+                    console.warn('⚠️ No products data received from API - empty array');
+                    throw new Error('No products data received from API - empty array');
+                }
+                
+            } catch (error) {
+                console.error('❌ API error:', error);
+                // Fallback to demo data (shouldn't happen now)
+                allProducts = generateDemoProducts();
+                showAlert('Using demo data - API not available: ' + error.message, 'warning');
+            }
+            
+            filteredProducts = [...allProducts];
+            updateProductsTable();
+            updateStats();
+        }
+
+        async function testApiConnection() {
+            try {
+                showAlert('Testing API connection...', 'info');
+                
+                // Test debug endpoints
+                const debugResponse = await fetch('/api/debug/database');
+                const debugData = await debugResponse.json();
+                
+                const productsResponse = await fetch('/api/debug/products');
+                const productsData = await productsResponse.json();
+                
+                let message = `Database: ${debugData.success ? '✅ Connected' : '❌ Failed'}`;
+                if (debugData.success) {
+                    message += ` | Tables: ${debugData.tables ? debugData.tables.length : 0}`;
+                    message += ` | Products: ${debugData.products_count || 0}`;
+                    message += ` | Sales: ${debugData.sales_count || 0}`;
+                }
+                
+                message += ` | API Products: ${productsData.success ? productsData.count : 'Failed'}`;
+                
+                showAlert(message, debugData.success ? 'success' : 'error');
+                
+            } catch (error) {
+                showAlert('API test failed: ' + error.message, 'error');
+            }
+        }
+
+        function generateDemoProducts() {
+            const categories = ['Electronics', 'Clothing', 'Home & Kitchen', 'Books', 'Sports & Outdoors'];
+            const products = [];
+            
+            for (let i = 1; i <= 50; i++) {
+                const category = categories[Math.floor(Math.random() * categories.length)];
+                const price = (Math.random() * 500 + 10).toFixed(2);
+                const costPrice = (price * 0.7).toFixed(2);
+                const quantity = Math.floor(Math.random() * 100);
+                
+                products.push({
+                    product_id: i,
+                    name: `Demo Product ${i}`,
+                    category: category,
+                    description: `Description for demo product ${i}`,
+                    price: parseFloat(price),
+                    cost_price: parseFloat(costPrice),
+                    quantity: quantity,
+                    reorder_level: 10,
+                    sku: `DEMO-SKU-${i.toString().padStart(3, '0')}`,
+                    created_at: new Date().toISOString()
+                });
+            }
+            
+            return products;
+        }
+
+        function updateProductsTable() {
+            const startIndex = (currentPage - 1) * productsPerPage;
+            const endIndex = startIndex + productsPerPage;
+            const pageProducts = filteredProducts.slice(startIndex, endIndex);
+            
+            const tbody = document.getElementById('productsTableBody');
+            
+            if (pageProducts.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 40px;">No products found</td></tr>';
+            } else {
+                tbody.innerHTML = pageProducts.map(product => {
+                    // Convert string prices to numbers for proper formatting
+                    const price = typeof product.price === 'string' ? parseFloat(product.price) : product.price;
+                    const costPrice = typeof product.cost_price === 'string' ? parseFloat(product.cost_price) : product.cost_price;
+                    const quantity = parseInt(product.quantity);
+                    const reorderLevel = parseInt(product.reorder_level);
+                    
+                    return `
+                        <tr>
+                            <td>${product.product_id}</td>
+                            <td>
+                                <strong>${product.name}</strong>
+                                ${product.description ? `<br><small style="color: #666;">${product.description}</small>` : ''}
+                            </td>
+                            <td>${product.category}</td>
+                            <td>${product.sku || 'N/A'}</td>
+                            <td>$${price.toFixed(2)}</td>
+                            <td>$${costPrice ? costPrice.toFixed(2) : '0.00'}</td>
+                            <td>
+                                <span class="${quantity <= reorderLevel ? 'text-warning' : ''}">
+                                    ${quantity}
+                                </span>
+                            </td>
+                            <td>${reorderLevel}</td>
+                            <td>
+                                ${quantity === 0 ? 
+                                    '<span class="badge badge-danger">Out of Stock</span>' :
+                                    quantity <= reorderLevel ? 
+                                    '<span class="badge badge-warning">Low Stock</span>' :
+                                    '<span class="badge badge-success">In Stock</span>'
+                                }
+                            </td>
+                            <td>
+                                <button class="btn btn-info btn-sm" onclick="editProduct(${product.product_id})">
+                                    Edit
+                                </button>
+                                <button class="btn btn-danger btn-sm" onclick="deleteProduct(${product.product_id}, '${product.name.replace(/'/g, "\\'")}')">
+                                    Delete
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+            
+            updatePagination();
+        }
+
+        function updatePagination() {
+            const totalPages = Math.ceil(filteredProducts.length / productsPerPage);
+            document.getElementById('paginationInfo').textContent = 
+                `Showing ${Math.min(filteredProducts.length, currentPage * productsPerPage)} of ${filteredProducts.length} products`;
+            document.getElementById('pageInfo').textContent = `Page ${currentPage} of ${totalPages}`;
+            
+            document.getElementById('prevBtn').disabled = currentPage === 1;
+            document.getElementById('nextBtn').disabled = currentPage === totalPages || totalPages === 0;
+        }
+
+        function changePage(direction) {
+            const totalPages = Math.ceil(filteredProducts.length / productsPerPage);
+            const newPage = currentPage + direction;
+            
+            if (newPage >= 1 && newPage <= totalPages) {
+                currentPage = newPage;
+                updateProductsTable();
+            }
+        }
+
+        function filterProducts() {
+            const searchTerm = document.getElementById('searchProducts').value.toLowerCase();
+            const categoryFilter = document.getElementById('categoryFilter').value;
+            const stockFilter = document.getElementById('stockFilter').value;
+            
+            filteredProducts = allProducts.filter(product => {
+                const matchesSearch = product.name.toLowerCase().includes(searchTerm) ||
+                                    product.category.toLowerCase().includes(searchTerm) ||
+                                    (product.sku && product.sku.toLowerCase().includes(searchTerm));
+                
+                const matchesCategory = !categoryFilter || product.category === categoryFilter;
+                
+                let matchesStock = true;
+                if (stockFilter === 'low') {
+                    matchesStock = product.quantity > 0 && product.quantity <= product.reorder_level;
+                } else if (stockFilter === 'out') {
+                    matchesStock = product.quantity === 0;
+                } else if (stockFilter === 'in') {
+                    matchesStock = product.quantity > product.reorder_level;
+                }
+                
+                return matchesSearch && matchesCategory && matchesStock;
+            });
+            
+            currentPage = 1;
+            updateProductsTable();
+            updateStats();
+        }
+
+        function updateStats() {
+            const totalProducts = allProducts.length;
+            const lowStock = allProducts.filter(p => p.quantity > 0 && p.quantity <= p.reorder_level).length;
+            const outOfStock = allProducts.filter(p => p.quantity === 0).length;
+            const totalValue = allProducts.reduce((sum, p) => {
+                const cost = typeof p.cost_price === 'string' ? parseFloat(p.cost_price) : p.cost_price;
+                const quantity = parseInt(p.quantity);
+                return sum + (quantity * (cost || 0));
+            }, 0);
+            
+            document.getElementById('totalProductsCount').textContent = totalProducts;
+            document.getElementById('lowStockCount').textContent = lowStock;
+            document.getElementById('outOfStockCount').textContent = outOfStock;
+            document.getElementById('totalInventoryValue').textContent = `$${totalValue.toFixed(2)}`;
+        }
+
+        function openProductModal(productId = null) {
+            const user = JSON.parse(localStorage.getItem('currentUser'));
+            if (user && user.role === 'staff') {
+                showAlert('Staff members cannot add or edit products', 'error');
+                return;
+            }
+            
+            currentEditingId = productId;
+            const modal = document.getElementById('productModal');
+            const title = document.getElementById('productModalTitle');
+            const submitText = document.getElementById('submitButtonText');
+            
+            if (productId) {
+                title.textContent = 'Edit Product';
+                submitText.textContent = 'Update Product';
+                populateProductForm(productId);
+            } else {
+                title.textContent = 'Add New Product';
+                submitText.textContent = 'Save Product';
+                document.getElementById('productForm').reset();
+                
+                // Set default values for new product
+                document.getElementById('productQuantity').value = '0';
+                document.getElementById('productReorderLevel').value = '10';
+            }
+            
+            modal.style.display = 'flex';
+        }
+
+        function closeProductModal() {
+            document.getElementById('productModal').style.display = 'none';
+            document.getElementById('productForm').reset();
+            currentEditingId = null;
+        }
+
+        function populateProductForm(productId) {
+            const product = allProducts.find(p => p.product_id === productId);
+            if (product) {
+                document.getElementById('productName').value = product.name;
+                document.getElementById('productCategory').value = product.category;
+                document.getElementById('productDescription').value = product.description || '';
+                document.getElementById('productPrice').value = product.price;
+                document.getElementById('productCost').value = product.cost_price || (product.price * 0.7).toFixed(2);
+                document.getElementById('productQuantity').value = product.quantity;
+                document.getElementById('productReorderLevel').value = product.reorder_level;
+                document.getElementById('productSKU').value = product.sku || '';
+            }
+        }
+
+        async function handleProductSubmit(e) {
+            e.preventDefault();
+            
+            const productData = {
+                name: document.getElementById('productName').value,
+                category: document.getElementById('productCategory').value,
+                description: document.getElementById('productDescription').value,
+                price: parseFloat(document.getElementById('productPrice').value),
+                cost_price: parseFloat(document.getElementById('productCost').value),
+                quantity: parseInt(document.getElementById('productQuantity').value),
+                reorder_level: parseInt(document.getElementById('productReorderLevel').value),
+                sku: document.getElementById('productSKU').value || `SKU-${Date.now()}`
+            };
+            
+            try {
+                const button = e.target.querySelector('button[type="submit"]');
+                const originalText = button.innerHTML;
+                button.innerHTML = '<div class="loading"></div> Saving...';
+                button.disabled = true;
+                
+                // Try to save via API
+                const url = currentEditingId ? `/api/products/${currentEditingId}` : '/api/products';
+                const method = currentEditingId ? 'PUT' : 'POST';
+                
+                const response = await fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(productData)
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.success) {
+                        showAlert(currentEditingId ? 'Product updated successfully!' : 'Product added successfully!', 'success');
+                        closeProductModal();
+                        loadProducts(); // Refresh the table
+                    } else {
+                        throw new Error(result.message || 'Failed to save product');
+                    }
+                } else {
+                    throw new Error('Network response was not ok');
+                }
+                
+            } catch (error) {
+                console.error('Error saving product:', error);
+                // Fallback: Update local data
+                if (currentEditingId) {
+                    const index = allProducts.findIndex(p => p.product_id === currentEditingId);
+                    if (index !== -1) {
+                        allProducts[index] = { ...allProducts[index], ...productData };
+                    }
+                } else {
+                    const newId = Math.max(...allProducts.map(p => p.product_id)) + 1;
+                    allProducts.unshift({
+                        product_id: newId,
+                        created_at: new Date().toISOString(),
+                        ...productData
+                    });
+                }
+                
+                showAlert('Product saved locally (demo mode)', 'success');
+                closeProductModal();
+                loadProducts();
+            } finally {
+                const button = e.target.querySelector('button[type="submit"]');
+                button.innerHTML = 'Save Product';
+                button.disabled = false;
+            }
+        }
+
+        function editProduct(productId) {
+            openProductModal(productId);
+        }
+
+        function deleteProduct(productId, productName) {
+            const user = JSON.parse(localStorage.getItem('currentUser'));
+            if (user && user.role !== 'admin') {
+                showAlert('Only administrators can delete products', 'error');
+                return;
+            }
+            
+            currentDeletingId = productId;
+            document.getElementById('deleteProductName').textContent = productName;
+            document.getElementById('deleteModal').style.display = 'flex';
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('deleteModal').style.display = 'none';
+            currentDeletingId = null;
+        }
+
+        async function confirmDelete() {
+            if (currentDeletingId) {
+                try {
+                    const response = await fetch(`/api/products/${currentDeletingId}`, {
+                        method: 'DELETE'
+                    });
+                    
+                    if (response.ok) {
+                        const result = await response.json();
+                        if (result.success) {
+                            showAlert('Product deleted successfully!', 'success');
+                        } else {
+                            throw new Error(result.message);
+                        }
+                    } else {
+                        throw new Error('Network error');
+                    }
+                } catch (error) {
+                    console.error('API delete failed, deleting locally:', error);
+                    // Fallback: Delete locally
+                    allProducts = allProducts.filter(p => p.product_id !== currentDeletingId);
+                    showAlert('Product deleted locally (demo mode)', 'success');
+                } finally {
+                    closeDeleteModal();
+                    loadProducts(); // Refresh the table
+                }
+            }
+        }
+
+        function exportProducts() {
+            const csvContent = [
+                ['ID', 'Name', 'Category', 'SKU', 'Price', 'Cost', 'Quantity', 'Reorder Level', 'Status'],
+                ...filteredProducts.map(p => [
+                    p.product_id,
+                    p.name,
+                    p.category,
+                    p.sku || 'N/A',
+                    p.price,
+                    p.cost_price || (p.price * 0.7).toFixed(2),
+                    p.quantity,
+                    p.reorder_level,
+                    p.quantity === 0 ? 'Out of Stock' : p.quantity <= p.reorder_level ? 'Low Stock' : 'In Stock'
+                ])
+            ].map(row => row.join(',')).join('\n');
+            
+            const blob = new Blob([csvContent], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `products_export_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+            
+            showAlert('Products exported successfully!', 'success');
+        }
+
+        function showAlert(message, type) {
+            // Remove existing alerts
+            const existingAlerts = document.querySelectorAll('.alert');
+            existingAlerts.forEach(alert => alert.remove());
+            
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type}`;
+            alert.textContent = message;
+            
+            document.querySelector('.main-content').insertBefore(alert, document.querySelector('.main-content').firstChild);
+            
+            setTimeout(() => {
+                alert.remove();
+            }, 5000);
+        }
+    </script>
+</body>
+</html>

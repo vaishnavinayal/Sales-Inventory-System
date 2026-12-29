@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales - Sales & Inventory System</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>Sales & Inventory</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/dashboard" class="nav-item">📊 Dashboard</a>
+                <a href="/products" class="nav-item">📦 Products</a>
+                <a href="/sales" class="nav-item active">💰 Sales</a>
+                <a href="/inventory" class="nav-item">📋 Inventory</a>
+                <a href="/reports" class="nav-item">📈 Reports</a>
+                <a href="/forecast" class="nav-item">🔮 Sales Forecast</a>
+                <a href="/receipt" class="nav-item">🧾 Receipt Generator</a>
+                <div class="sidebar-footer">
+                    <a href="#" class="nav-item nav-logout" onclick="logout()">🚪 Logout</a>
+                </div>
+            </nav>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Header -->
+            <div class="header">
+                <h1>Sales Management</h1>
+                <div class="user-info" id="userInfo">
+                    <!-- User info will be populated by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Quick Stats -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3 id="totalSalesCount">0</h3>
+                    <p>Total Sales</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="todaySalesCount">0</h3>
+                    <p>Today's Sales</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="totalRevenue">$0</h3>
+                    <p>Total Revenue</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="avgSaleValue">$0</h3>
+                    <p>Average Sale</p>
+                </div>
+            </div>
+
+            <!-- Sales Content -->
+            <div class="table-container">
+                <div class="table-header">
+                    <h3>Sales Records</h3>
+                    <div>
+                        <button class="btn btn-primary" onclick="openSaleModal()">
+                            + New Sale
+                        </button>
+                        <button class="btn btn-info" onclick="exportSales()">
+                            📥 Export CSV
+                        </button>
+                        <button class="btn btn-warning" onclick="testApiConnection()">
+                            🔧 Test API
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div style="margin-bottom: 20px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 15px; align-items: end;">
+                        <div>
+                            <label>Date Range</label>
+                            <input type="date" id="startDate" class="form-control" onchange="filterSales()">
+                        </div>
+                        <div>
+                            <label>to</label>
+                            <input type="date" id="endDate" class="form-control" onchange="filterSales()">
+                        </div>
+                        <div>
+                            <label>Product Filter</label>
+                            <select id="productFilter" class="form-control" onchange="filterSales()">
+                                <option value="">All Products</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>Payment Method</label>
+                            <select id="paymentFilter" class="form-control" onchange="filterSales()">
+                                <option value="">All Methods</option>
+                                <option value="cash">Cash</option>
+                                <option value="card">Card</option>
+                                <option value="digital">Digital</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <table class="table" id="salesTable">
+                    <thead>
+                        <tr>
+                            <th>Sale ID</th>
+                            <th>Date & Time</th>
+                            <th>Product</th>
+                            <th>Quantity</th>
+                            <th>Unit Price</th>
+                            <th>Total Amount</th>
+                            <th>Customer</th>
+                            <th>Employee</th>
+                            <th>Payment</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="salesTableBody">
+                        <!-- Sales will be loaded by JavaScript -->
+                    </tbody>
+                </table>
+
+                <!-- Pagination -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px;">
+                    <div>
+                        <span id="paginationInfo">Showing 0 of 0 sales</span>
+                    </div>
+                    <div>
+                        <button class="btn btn-outline" onclick="changePage(-1)" id="prevBtn" disabled>Previous</button>
+                        <span style="margin: 0 15px;" id="pageInfo">Page 1 of 1</span>
+                        <button class="btn btn-outline" onclick="changePage(1)" id="nextBtn" disabled>Next</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sale Modal -->
+    <div id="saleModal" class="form-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Record New Sale</h3>
+                <button class="close-modal" onclick="closeSaleModal()">&times;</button>
+            </div>
+            <form id="saleForm" onsubmit="handleSaleSubmit(event)">
+                <div class="form-group">
+                    <label>Product *</label>
+                    <select id="saleProduct" name="product_id" class="form-control" required onchange="updateSalePrice()">
+                        <option value="">Select Product</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>Quantity *</label>
+                    <input type="number" id="saleQuantity" name="quantity" class="form-control" 
+                           min="1" required onchange="calculateTotal()">
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label>Unit Price ($) *</label>
+                        <input type="number" id="saleUnitPrice" name="unit_price" class="form-control" 
+                               step="0.01" min="0" required readonly>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Total Amount ($)</label>
+                        <input type="number" id="saleTotalAmount" class="form-control" 
+                               step="0.01" readonly style="background-color: #f8f9fa;">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>Customer Name</label>
+                    <input type="text" id="saleCustomer" name="customer_name" class="form-control" 
+                           value="Walk-in Customer">
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label>Employee *</label>
+                        <select id="saleEmployee" name="employee_id" class="form-control" required>
+                            <option value="">Select Employee</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Payment Method *</label>
+                        <select id="salePayment" name="payment_method" class="form-control" required>
+                            <option value="cash">Cash</option>
+                            <option value="card">Card</option>
+                            <option value="digital">Digital</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button type="submit" class="btn btn-primary" style="flex: 1;">
+                        Record Sale
+                    </button>
+                    <button type="button" class="btn btn-outline" onclick="closeSaleModal()">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let allSales = [];
+        let filteredSales = [];
+        let allProducts = [];
+        let allEmployees = [];
+        let currentPage = 1;
+        const salesPerPage = 10;
+
+        // Add authentication check function
+        async function checkAuthentication() {
+            try {
+                const response = await fetch('/api/check-auth');
+                const data = await response.json();
+                
+                if (!data.authenticated) {
+                    localStorage.removeItem('currentUser');
+                    window.location.href = '/';
+                    return false;
+                }
+                
+                localStorage.setItem('currentUser', JSON.stringify(data.user));
+                return true;
+                
+            } catch (error) {
+                console.error('Auth check failed:', error);
+                const user = localStorage.getItem('currentUser');
+                if (!user) {
+                    window.location.href = '/';
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', async function() {
+            const isAuthenticated = await checkAuthentication();
+            if (isAuthenticated) {
+                console.log('Sales page loaded successfully');
+                loadUserInfo();
+                loadSales();
+                loadProductsForFilter();
+                loadEmployees();
+                setDefaultDates();
+            }
+        });
+
+        function loadUserInfo() {
+            const user = JSON.parse(localStorage.getItem('currentUser'));
+            if (user) {
+                document.getElementById('userInfo').innerHTML = `
+                    <span>Welcome, <strong>${user.username}</strong></span>
+                    <span class="badge badge-info">${user.role}</span>
+                `;
+            }
+        }
+
+        async function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                try {
+                    const response = await fetch('/logout', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        }
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        localStorage.removeItem('currentUser');
+                        sessionStorage.clear();
+                        window.location.href = '/?logout=' + Date.now();
+                    } else {
+                        localStorage.removeItem('currentUser');
+                        sessionStorage.clear();
+                        window.location.href = '/';
+                    }
+                } catch (error) {
+                    console.error('Logout error:', error);
+                    localStorage.removeItem('currentUser');
+                    sessionStorage.clear();
+                    window.location.href = '/';
+                }
+            }
+        }
+
+        function setDefaultDates() {
+            const today = new Date().toISOString().split('T')[0];
+            const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+            
+            document.getElementById('startDate').value = oneWeekAgo;
+            document.getElementById('endDate').value = today;
+        }
+
+        async function loadSales() {
+            try {
+                document.getElementById('salesTableBody').innerHTML = 
+                    '<tr><td colspan="10" style="text-align: center; padding: 40px;">Loading sales...</td></tr>';
+                
+                console.log('🔄 Fetching sales from API...');
+                
+                // Try to fetch from API
+                const response = await fetch('/api/sales');
+                
+                console.log('💰 API Response status:', response.status);
+                
+                if (!response.ok) {
+                    throw new Error(`API returned ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                console.log('💰 API sales data received:', data);
+                
+                // Check if we got valid data
+                if (Array.isArray(data) && data.length > 0) {
+                    allSales = data;
+                    console.log(`✅ Loaded ${allSales.length} REAL sales from API`);
+                    showAlert(`Loaded ${allSales.length} sales from database`, 'success');
+                } else {
+                    throw new Error('No sales data received from API - empty array');
+                }
+                
+            } catch (error) {
+                console.error('❌ Error loading sales from API:', error);
+                // Fallback to demo data
+                allSales = await generateMockSales();
+                showAlert('Using demo data - API not available: ' + error.message, 'warning');
+            }
+            
+            filteredSales = [...allSales];
+            updateSalesTable();
+            updateSalesStats();
+        }
+
+        async function testApiConnection() {
+            try {
+                showAlert('Testing API connection...', 'info');
+                
+                // Test debug endpoints
+                const debugResponse = await fetch('/api/debug/database');
+                const debugData = await debugResponse.json();
+                
+                const salesResponse = await fetch('/api/debug/sales');
+                const salesData = await salesResponse.json();
+                
+                let message = `Database: ${debugData.success ? '✅ Connected' : '❌ Failed'}`;
+                if (debugData.success) {
+                    message += ` | Tables: ${debugData.tables ? debugData.tables.length : 0}`;
+                    message += ` | Products: ${debugData.products_count || 0}`;
+                    message += ` | Sales: ${debugData.sales_count || 0}`;
+                }
+                
+                message += ` | API Sales: ${salesData.success ? salesData.count : 'Failed'}`;
+                
+                showAlert(message, debugData.success ? 'success' : 'error');
+                
+            } catch (error) {
+                showAlert('API test failed: ' + error.message, 'error');
+            }
+        }
+
+        async function generateMockSales() {
+            const sales = [];
+            const products = await loadRealProducts();
+            const employees = await loadRealEmployees();
+            
+            // If we have real products and employees, use them
+            const useRealData = products.length > 0 && employees.length > 0;
+            
+            const productList = useRealData ? products : generateMockProducts();
+            const employeeList = useRealData ? employees : [
+                { employee_id: 1, name: 'John Smith' },
+                { employee_id: 2, name: 'Sarah Johnson' },
+                { employee_id: 3, name: 'Mike Davis' },
+                { employee_id: 4, name: 'Emily Wilson' },
+                { employee_id: 5, name: 'David Brown' }
+            ];
+            
+            for (let i = 1; i <= 50; i++) {
+                const product = productList[Math.floor(Math.random() * productList.length)];
+                const employee = employeeList[Math.floor(Math.random() * employeeList.length)];
+                const quantity = Math.floor(Math.random() * 3) + 1;
+                const unitPrice = product.price;
+                const totalAmount = quantity * unitPrice;
+                
+                // Random date in the last 90 days
+                const saleDate = new Date(Date.now() - Math.random() * 90 * 24 * 60 * 60 * 1000);
+                
+                sales.push({
+                    sale_id: i,
+                    product_id: product.product_id,
+                    product_name: product.name,
+                    quantity: quantity,
+                    unit_price: unitPrice,
+                    total_amount: totalAmount,
+                    sale_date: saleDate,
+                    employee_id: employee.employee_id,
+                    employee_name: employee.name,
+                    customer_name: ['Walk-in Customer', 'John Doe', 'Jane Smith', 'Mike Johnson'][Math.floor(Math.random() * 4)],
+                    payment_method: ['cash', 'card', 'digital'][Math.floor(Math.random() * 3)]
+                });
+            }
+            
+            return sales.sort((a, b) => new Date(b.sale_date) - new Date(a.sale_date));
+        }
+
+        async function loadRealProducts() {
+            try {
+                const response = await fetch('/api/products');
+                if (response.ok) {
+                    const products = await response.json();
+                    return Array.isArray(products) ? products : [];
+                }
+            } catch (error) {
+                console.error('Error loading real products:', error);
+            }
+            return [];
+        }
+
+        async function loadRealEmployees() {
+            try {
+                const response = await fetch('/api/employees');
+                if (response.ok) {
+                    const employees = await response.json();
+                    return Array.isArray(employees) ? employees : [];
+                }
+            } catch (error) {
+                console.error('Error loading real employees:', error);
+            }
+            return [];
+        }
+
+        function generateMockProducts() {
+            const products = [];
+            for (let i = 1; i <= 20; i++) {
+                products.push({
+                    product_id: i,
+                    name: `Demo Product ${i}`,
+                    price: (Math.random() * 500 + 10).toFixed(2),
+                    quantity: Math.floor(Math.random() * 100)
+                });
+            }
+            return products;
+        }
+
+        async function loadProductsForFilter() {
+            try {
+                const response = await fetch('/api/products');
+                if (response.ok) {
+                    allProducts = await response.json();
+                    console.log(`✅ Loaded ${allProducts.length} products for filter`);
+                    showAlert(`Loaded ${allProducts.length} products for sale form`, 'success');
+                } else {
+                    throw new Error('Failed to load products for filter');
+                }
+            } catch (error) {
+                console.error('❌ Error loading products for filter:', error);
+                allProducts = generateMockProducts();
+                showAlert('Using demo products for filter - API not available', 'warning');
+            }
+            
+            const select = document.getElementById('productFilter');
+            select.innerHTML = '<option value="">All Products</option>' +
+                allProducts.map(p => `<option value="${p.product_id}">${p.name}</option>`).join('');
+        }
+
+        async function loadEmployees() {
+            try {
+                const response = await fetch('/api/employees');
+                if (response.ok) {
+                    allEmployees = await response.json();
+                    console.log(`✅ Loaded ${allEmployees.length} employees`);
+                } else {
+                    throw new Error('Failed to load employees');
+                }
+            } catch (error) {
+                console.error('❌ Error loading employees:', error);
+                allEmployees = [
+                    { employee_id: 1, name: 'John Smith' },
+                    { employee_id: 2, name: 'Sarah Johnson' },
+                    { employee_id: 3, name: 'Mike Davis' },
+                    { employee_id: 4, name: 'Emily Wilson' },
+                    { employee_id: 5, name: 'David Brown' }
+                ];
+                showAlert('Using demo employees - API not available', 'warning');
+            }
+            
+            const saleEmployeeSelect = document.getElementById('saleEmployee');
+            saleEmployeeSelect.innerHTML = '<option value="">Select Employee</option>' +
+                allEmployees.map(e => `<option value="${e.employee_id}">${e.name}</option>`).join('');
+            
+            const saleProductSelect = document.getElementById('saleProduct');
+            saleProductSelect.innerHTML = '<option value="">Select Product</option>' +
+                allProducts.map(p => `<option value="${p.product_id}" data-price="${p.price}">${p.name} - $${p.price} (Stock: ${p.quantity})</option>`).join('');
+        }
+
+        function updateSalesTable() {
+            const startIndex = (currentPage - 1) * salesPerPage;
+            const endIndex = startIndex + salesPerPage;
+            const pageSales = filteredSales.slice(startIndex, endIndex);
+            
+            const tbody = document.getElementById('salesTableBody');
+            
+            if (pageSales.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 40px;">No sales found</td></tr>';
+            } else {
+                tbody.innerHTML = pageSales.map(sale => {
+                    // Convert string amounts to numbers for proper formatting
+                    const unitPrice = typeof sale.unit_price === 'string' ? parseFloat(sale.unit_price) : sale.unit_price;
+                    const totalAmount = typeof sale.total_amount === 'string' ? parseFloat(sale.total_amount) : sale.total_amount;
+                    
+                    return `
+                        <tr>
+                            <td>${sale.sale_id}</td>
+                            <td>${new Date(sale.sale_date).toLocaleString()}</td>
+                            <td>${sale.product_name}</td>
+                            <td>${sale.quantity}</td>
+                            <td>$${unitPrice.toFixed(2)}</td>
+                            <td><strong>$${totalAmount.toFixed(2)}</strong></td>
+                            <td>${sale.customer_name}</td>
+                            <td>${sale.employee_name}</td>
+                            <td>
+                                <span class="badge badge-info">${sale.payment_method}</span>
+                            </td>
+                            <td>
+                                <button class="btn btn-info btn-sm" onclick="viewSale(${sale.sale_id})">
+                                    View
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+            
+            updatePagination();
+        }
+
+        function updatePagination() {
+            const totalPages = Math.ceil(filteredSales.length / salesPerPage);
+            document.getElementById('paginationInfo').textContent = 
+                `Showing ${Math.min(filteredSales.length, currentPage * salesPerPage)} of ${filteredSales.length} sales`;
+            document.getElementById('pageInfo').textContent = `Page ${currentPage} of ${totalPages}`;
+            
+            document.getElementById('prevBtn').disabled = currentPage === 1;
+            document.getElementById('nextBtn').disabled = currentPage === totalPages || totalPages === 0;
+        }
+
+        function changePage(direction) {
+            const totalPages = Math.ceil(filteredSales.length / salesPerPage);
+            const newPage = currentPage + direction;
+            
+            if (newPage >= 1 && newPage <= totalPages) {
+                currentPage = newPage;
+                updateSalesTable();
+            }
+        }
+
+        function filterSales() {
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const productFilter = document.getElementById('productFilter').value;
+            const paymentFilter = document.getElementById('paymentFilter').value;
+            
+            filteredSales = allSales.filter(sale => {
+                const saleDate = new Date(sale.sale_date).toISOString().split('T')[0];
+                const matchesDate = (!startDate || saleDate >= startDate) && 
+                                  (!endDate || saleDate <= endDate);
+                
+                const matchesProduct = !productFilter || sale.product_id == productFilter;
+                const matchesPayment = !paymentFilter || sale.payment_method === paymentFilter;
+                
+                return matchesDate && matchesProduct && matchesPayment;
+            });
+            
+            currentPage = 1;
+            updateSalesTable();
+            updateSalesStats();
+        }
+
+        function updateSalesStats() {
+            const totalSales = filteredSales.length;
+            const today = new Date().toISOString().split('T')[0];
+            const todaySales = filteredSales.filter(s => 
+                new Date(s.sale_date).toISOString().split('T')[0] === today
+            ).length;
+            const totalRevenue = filteredSales.reduce((sum, s) => {
+                const amount = typeof s.total_amount === 'string' ? parseFloat(s.total_amount) : s.total_amount;
+                return sum + amount;
+            }, 0);
+            const avgSaleValue = totalSales > 0 ? totalRevenue / totalSales : 0;
+            
+            document.getElementById('totalSalesCount').textContent = totalSales;
+            document.getElementById('todaySalesCount').textContent = todaySales;
+            document.getElementById('totalRevenue').textContent = `$${totalRevenue.toFixed(2)}`;
+            document.getElementById('avgSaleValue').textContent = `$${avgSaleValue.toFixed(2)}`;
+        }
+
+        function openSaleModal() {
+            document.getElementById('saleModal').style.display = 'flex';
+            document.getElementById('saleForm').reset();
+            calculateTotal();
+        }
+
+        function closeSaleModal() {
+            document.getElementById('saleModal').style.display = 'none';
+        }
+
+        function updateSalePrice() {
+            const productSelect = document.getElementById('saleProduct');
+            const selectedOption = productSelect.options[productSelect.selectedIndex];
+            const price = selectedOption.getAttribute('data-price');
+            
+            if (price) {
+                document.getElementById('saleUnitPrice').value = price;
+                calculateTotal();
+            }
+        }
+
+        function calculateTotal() {
+            const quantity = parseInt(document.getElementById('saleQuantity').value) || 0;
+            const unitPrice = parseFloat(document.getElementById('saleUnitPrice').value) || 0;
+            const total = quantity * unitPrice;
+            
+            document.getElementById('saleTotalAmount').value = total.toFixed(2);
+        }
+
+        async function handleSaleSubmit(e) {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            
+            const saleData = {
+                product_id: parseInt(formData.get('product_id')),
+                quantity: parseInt(formData.get('quantity')),
+                unit_price: parseFloat(formData.get('unit_price')),
+                employee_id: parseInt(formData.get('employee_id')),
+                customer_name: formData.get('customer_name'),
+                payment_method: formData.get('payment_method')
+            };
+            
+            const button = e.target.querySelector('button[type="submit"]');
+            const originalText = button.innerHTML;
+            button.innerHTML = '<div class="loading"></div> Processing...';
+            button.disabled = true;
+            
+            try {
+                // Try to save via API
+                const response = await fetch('/api/sales', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(saleData)
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.success) {
+                        showAlert('Sale recorded successfully!', 'success');
+                        closeSaleModal();
+                        loadSales(); // Refresh the table
+                    } else {
+                        throw new Error(result.message || 'Failed to record sale');
+                    }
+                } else {
+                    throw new Error('Network response was not ok');
+                }
+                
+            } catch (error) {
+                console.error('Error saving sale:', error);
+                // Fallback: Add locally
+                const newId = Math.max(...allSales.map(s => s.sale_id)) + 1;
+                const product = allProducts.find(p => p.product_id === saleData.product_id);
+                const employee = allEmployees.find(e => e.employee_id === saleData.employee_id);
+                
+                allSales.unshift({
+                    sale_id: newId,
+                    product_name: product ? product.name : 'Unknown Product',
+                    employee_name: employee ? employee.name : 'Unknown Employee',
+                    total_amount: saleData.quantity * saleData.unit_price,
+                    sale_date: new Date(),
+                    ...saleData
+                });
+                
+                showAlert('Sale recorded locally (demo mode)', 'success');
+                closeSaleModal();
+                filterSales(); // Refresh the table
+            } finally {
+                button.innerHTML = originalText;
+                button.disabled = false;
+            }
+        }
+
+        function viewSale(saleId) {
+            const sale = allSales.find(s => s.sale_id === saleId);
+            if (sale) {
+                alert(`Sale Details:\n\n` +
+                      `Sale ID: ${sale.sale_id}\n` +
+                      `Product: ${sale.product_name}\n` +
+                      `Quantity: ${sale.quantity}\n` +
+                      `Unit Price: $${sale.unit_price}\n` +
+                      `Total: $${sale.total_amount}\n` +
+                      `Customer: ${sale.customer_name}\n` +
+                      `Employee: ${sale.employee_name}\n` +
+                      `Payment: ${sale.payment_method}\n` +
+                      `Date: ${new Date(sale.sale_date).toLocaleString()}`);
+            }
+        }
+
+        function exportSales() {
+            const csvContent = [
+                ['Sale ID', 'Date', 'Product', 'Quantity', 'Unit Price', 'Total Amount', 'Customer', 'Employee', 'Payment Method'],
+                ...filteredSales.map(s => [
+                    s.sale_id,
+                    new Date(s.sale_date).toLocaleString(),
+                    s.product_name,
+                    s.quantity,
+                    s.unit_price,
+                    s.total_amount,
+                    s.customer_name,
+                    s.employee_name,
+                    s.payment_method
+                ])
+            ].map(row => row.join(',')).join('\n');
+            
+            const blob = new Blob([csvContent], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `sales_export_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+            
+            showAlert('Sales exported successfully!', 'success');
+        }
+
+        function showAlert(message, type) {
+            // Remove existing alerts
+            const existingAlerts = document.querySelectorAll('.alert');
+            existingAlerts.forEach(alert => alert.remove());
+            
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type}`;
+            alert.textContent = message;
+            
+            document.querySelector('.main-content').insertBefore(alert, document.querySelector('.main-content').firstChild);
+            
+            setTimeout(() => {
+                alert.remove();
+            }, 5000);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Sales & Inventory System</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Real-time Animation Styles */
+        .stat-card.pulse-update {
+            animation: pulse-green 1s ease-in-out;
+        }
+        
+        @keyframes pulse-green {
+            0% { box-shadow: 0 0 0 0 rgba(76, 201, 240, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(76, 201, 240, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(76, 201, 240, 0); }
+        }
+        
+        .new-sale-row {
+            animation: highlight-row 3s ease-in-out;
+            background-color: rgba(76, 201, 240, 0.1) !important;
+        }
+        
+        @keyframes highlight-row {
+            0% { background-color: rgba(76, 201, 240, 0.3); }
+            100% { background-color: rgba(76, 201, 240, 0.1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>Sales & Inventory</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/dashboard" class="nav-item active">📊 Dashboard</a>
+                <a href="/products" class="nav-item">📦 Products</a>
+                <a href="/sales" class="nav-item">💰 Sales</a>
+                <a href="/inventory" class="nav-item">📋 Inventory</a>
+                <a href="/reports" class="nav-item">📈 Reports</a>
+                <a href="/forecast" class="nav-item">🔮 Sales Forecast</a>
+                <a href="/receipt" class="nav-item">🧾 Receipt Generator</a>
+                <div class="sidebar-footer">
+                    <a href="#" class="nav-item nav-logout" onclick="logout()">🚪 Logout</a>
+                </div>
+            </nav>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Header -->
+            <div class="header">
+                <div class="header-title">
+                    <h1>Dashboard</h1>
+                </div>
+                <div class="user-info" id="userInfo">
+                    <!-- User info will be populated by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="stats-grid">
+                <div class="stat-card" onclick="openQuickAction('sale')" style="cursor: pointer;">
+                    <h3>💰</h3>
+                    <p>Quick Sale</p>
+                </div>
+                <div class="stat-card" onclick="openQuickAction('product')" style="cursor: pointer;">
+                    <h3>📦</h3>
+                    <p>Add Product</p>
+                </div>
+                <div class="stat-card" onclick="openQuickAction('inventory')" style="cursor: pointer;">
+                    <h3>📋</h3>
+                    <p>Update Stock</p>
+                </div>
+                <div class="stat-card" onclick="window.location.href='/receipt'" style="cursor: pointer;">
+                    <h3>🧾</h3>
+                    <p>Receipt Generator</p>
+                </div>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3 id="totalRevenue">$0</h3>
+                    <p>Total Revenue</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="totalProducts">0</h3>
+                    <p>Total Products</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="lowStock">0</h3>
+                    <p>Low Stock Items</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="totalSales">0</h3>
+                    <p>Total Sales</p>
+                </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Sales Trend (Last 30 Days)</h3>
+                    <canvas id="salesChart" height="250"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>Top Selling Products</h3>
+                    <canvas id="topProductsChart" height="250"></canvas>
+                </div>
+            </div>
+
+            <!-- Recent Sales with Actions -->
+            <div class="table-container">
+                <div class="table-header">
+                    <h3>Recent Sales</h3>
+                    <button class="btn btn-primary" onclick="openSaleModal()">
+                        + New Sale
+                    </button>
+                </div>
+                <table class="table" id="recentSalesTable">
+                    <thead>
+                        <tr>
+                            <th>Sale ID</th>
+                            <th>Product</th>
+                            <th>Quantity</th>
+                            <th>Unit Price</th>
+                            <th>Total</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recentSalesBody">
+                        <!-- Sales will be loaded here -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Low Stock Alerts -->
+            <div class="table-container">
+                <div class="table-header">
+                    <h3>⚠️ Low Stock Alerts</h3>
+                    <button class="btn btn-warning" onclick="openInventoryModal()">
+                        Update Stock
+                    </button>
+                </div>
+                <table class="table" id="lowStockTable">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Current Stock</th>
+                            <th>Reorder Level</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lowStockBody">
+                        <!-- Low stock items will be loaded here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Sale Modal -->
+    <div id="saleModal" class="form-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Record Quick Sale</h3>
+                <button class="close-modal" onclick="closeSaleModal()">&times;</button>
+            </div>
+            <form id="saleForm" onsubmit="handleQuickSale(event)">
+                <div class="form-group">
+                    <label>Product *</label>
+                    <select id="saleProduct" class="form-control" required>
+                        <option value="">Select Product</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Quantity *</label>
+                    <input type="number" id="saleQuantity" class="form-control" min="1" value="1" required>
+                </div>
+                <div class="form-group">
+                    <label>Customer Name</label>
+                    <input type="text" id="saleCustomer" class="form-control" value="Walk-in Customer">
+                </div>
+                <div class="form-group">
+                    <label>Payment Method</label>
+                    <select id="salePayment" class="form-control">
+                        <option value="cash">Cash</option>
+                        <option value="card">Card</option>
+                        <option value="digital">Digital</option>
+                    </select>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button type="submit" class="btn btn-primary" style="flex: 1;">
+                        Record Sale
+                    </button>
+                    <button type="button" class="btn btn-outline" onclick="closeSaleModal()">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Quick Product Modal -->
+    <div id="productModal" class="form-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add New Product</h3>
+                <button class="close-modal" onclick="closeProductModal()">&times;</button>
+            </div>
+            <form id="productForm" onsubmit="handleQuickProduct(event)">
+                <div class="form-group">
+                    <label>Product Name *</label>
+                    <input type="text" id="productName" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>Category *</label>
+                    <select id="productCategory" class="form-control" required>
+                        <option value="">Select Category</option>
+                        <option value="Electronics">Electronics</option>
+                        <option value="Clothing">Clothing</option>
+                        <option value="Home & Kitchen">Home & Kitchen</option>
+                        <option value="Books">Books</option>
+                        <option value="Sports & Outdoors">Sports & Outdoors</option>
+                    </select>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label>Price ($) *</label>
+                        <input type="number" id="productPrice" class="form-control" step="0.01" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Quantity *</label>
+                        <input type="number" id="productQuantity" class="form-control" min="0" required>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button type="submit" class="btn btn-primary" style="flex: 1;">
+                        Add Product
+                    </button>
+                    <button type="button" class="btn btn-outline" onclick="closeProductModal()">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Inventory Update Modal -->
+    <div id="inventoryModal" class="form-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Update Stock</h3>
+                <button class="close-modal" onclick="closeInventoryModal()">&times;</button>
+            </div>
+            <form id="inventoryForm" onsubmit="handleStockUpdate(event)">
+                <div class="form-group">
+                    <label>Product *</label>
+                    <select id="inventoryProduct" class="form-control" required>
+                        <option value="">Select Product</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>New Quantity *</label>
+                    <input type="number" id="inventoryQuantity" class="form-control" min="0" required>
+                </div>
+                <div class="form-group">
+                    <label>Reason</label>
+                    <input type="text" id="inventoryReason" class="form-control" value="Stock adjustment">
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button type="submit" class="btn btn-primary" style="flex: 1;">
+                        Update Stock
+                    </button>
+                    <button type="button" class="btn btn-outline" onclick="closeInventoryModal()">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let allProducts = [];
+        let salesChart, topProductsChart;
+        let realTimeDashboard;
+
+        // Add authentication check function
+        async function checkAuthentication() {
+            try {
+                const response = await fetch('/api/check-auth');
+                const data = await response.json();
+                
+                if (!data.authenticated) {
+                    localStorage.removeItem('currentUser');
+                    window.location.href = '/';
+                    return false;
+                }
+                
+                localStorage.setItem('currentUser', JSON.stringify(data.user));
+                return true;
+                
+            } catch (error) {
+                console.error('Auth check failed:', error);
+                const user = localStorage.getItem('currentUser');
+                if (!user) {
+                    window.location.href = '/';
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', async function() {
+            const isAuthenticated = await checkAuthentication();
+            if (isAuthenticated) {
+                loadUserInfo();
+                loadDashboard();
+                // Start real-time updates
+                realTimeDashboard = new RealTimeDashboard();
+            }
+        });
+
+        function loadUserInfo() {
+            const user = JSON.parse(localStorage.getItem('currentUser'));
+            if (user) {
+                document.getElementById('userInfo').innerHTML = `
+                    <span>Welcome, <strong>${user.username}</strong></span>
+                    <span class="badge badge-info">${user.role}</span>
+                `;
+            }
+        }
+
+        // Real-Time Dashboard Class
+        class RealTimeDashboard {
+            constructor() {
+                this.lastStats = null;
+                this.setupRealTimeUpdates();
+            }
+            
+            setupRealTimeUpdates() {
+                // Update every 5 seconds
+                setInterval(() => {
+                    this.fetchLiveData();
+                }, 5000);
+            }
+            
+            async fetchLiveData() {
+                try {
+                    const [stats, sales] = await Promise.all([
+                        fetch('/api/dashboard/stats'),
+                        fetch('/api/dashboard/recent-sales?limit=5')
+                    ]);
+                    
+                    const statsData = await stats.json();
+                    const salesData = await sales.json();
+                    
+                    this.animateStatsUpdate(statsData);
+                    this.updateRecentSales(salesData);
+                    
+                } catch (error) {
+                    console.log('Real-time update failed:', error);
+                }
+            }
+            
+            animateStatsUpdate(newStats) {
+                if (!this.lastStats) {
+                    this.lastStats = newStats;
+                    return;
+                }
+                
+                // Animate counter changes
+                this.animateCounter('totalRevenue', newStats.total_revenue);
+                this.animateCounter('totalSales', newStats.total_sales);
+                this.animateCounter('totalProducts', newStats.total_products);
+                this.animateCounter('lowStock', newStats.low_stock);
+                
+                // Flash update indicator if values changed
+                if (JSON.stringify(newStats) !== JSON.stringify(this.lastStats)) {
+                    document.querySelectorAll('.stat-card').forEach(card => {
+                        card.classList.add('pulse-update');
+                        setTimeout(() => card.classList.remove('pulse-update'), 1000);
+                    });
+                }
+                
+                this.lastStats = newStats;
+            }
+            
+            animateCounter(elementId, newValue) {
+                const element = document.getElementById(elementId);
+                if (!element) return;
+                
+                const currentText = element.textContent;
+                const currentValue = this.parseValue(currentText);
+                
+                if (currentValue !== newValue) {
+                    this.animateValue(currentValue, newValue, 1000, (value) => {
+                        if (elementId.includes('Revenue')) {
+                            element.textContent = `$${value.toLocaleString()}`;
+                        } else {
+                            element.textContent = value.toLocaleString();
+                        }
+                    });
+                }
+            }
+            
+            parseValue(text) {
+                const cleanText = text.replace(/[$,]/g, '');
+                return parseInt(cleanText) || 0;
+            }
+            
+            animateValue(start, end, duration, callback) {
+                const startTime = performance.now();
+                
+                function update(currentTime) {
+                    const elapsed = currentTime - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    
+                    const easeOutQuart = 1 - Math.pow(1 - progress, 4);
+                    const currentValue = start + (end - start) * easeOutQuart;
+                    
+                    callback(Math.floor(currentValue));
+                    
+                    if (progress < 1) {
+                        requestAnimationFrame(update);
+                    }
+                }
+                
+                requestAnimationFrame(update);
+            }
+            
+            updateRecentSales(sales) {
+                const tbody = document.getElementById('recentSalesBody');
+                if (!tbody) return;
+                
+                tbody.innerHTML = sales.map(sale => `
+                    <tr class="new-sale-row">
+                        <td>${sale.sale_id}</td>
+                        <td>${sale.product_name}</td>
+                        <td>${sale.quantity}</td>
+                        <td>$${sale.unit_price}</td>
+                        <td>$${sale.total_amount}</td>
+                        <td>${new Date(sale.sale_date).toLocaleDateString()}</td>
+                        <td>
+                            <button class="btn btn-danger btn-sm" onclick="deleteSale(${sale.sale_id})">
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        async function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                try {
+                    const response = await fetch('/logout', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        }
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        localStorage.removeItem('currentUser');
+                        sessionStorage.clear();
+                        window.location.href = '/?logout=' + Date.now();
+                    } else {
+                        localStorage.removeItem('currentUser');
+                        sessionStorage.clear();
+                        window.location.href = '/';
+                    }
+                } catch (error) {
+                    console.error('Logout error:', error);
+                    localStorage.removeItem('currentUser');
+                    sessionStorage.clear();
+                    window.location.href = '/';
+                }
+            }
+        }
+
+        async function loadDashboard() {
+            try {
+                // Load products first
+                const productsResponse = await fetch('/api/products');
+                allProducts = await productsResponse.json();
+                
+                // Load stats
+                const statsResponse = await fetch('/api/dashboard/stats');
+                const stats = await statsResponse.json();
+                updateStats(stats);
+                
+                // Load sales trend
+                const trendResponse = await fetch('/api/dashboard/sales-trend');
+                const trend = await trendResponse.json();
+                renderSalesChart(trend);
+                
+                // Load top products
+                const topProductsResponse = await fetch('/api/dashboard/top-products');
+                const topProducts = await topProductsResponse.json();
+                renderTopProductsChart(topProducts);
+                
+                // Load recent sales
+                const salesResponse = await fetch('/api/sales');
+                const sales = await salesResponse.json();
+                renderRecentSales(sales.slice(0, 5));
+                
+                // Load low stock items
+                loadLowStockItems();
+                
+                // Populate product dropdowns
+                populateProductDropdowns();
+                
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+                showAlert('Error loading dashboard data', 'error');
+            }
+        }
+
+        function updateStats(stats) {
+            document.getElementById('totalRevenue').textContent = `$${stats.total_revenue.toLocaleString()}`;
+            document.getElementById('totalProducts').textContent = stats.total_products.toLocaleString();
+            document.getElementById('lowStock').textContent = stats.low_stock.toLocaleString();
+            document.getElementById('totalSales').textContent = stats.total_sales.toLocaleString();
+        }
+
+        function renderSalesChart(trendData) {
+            const ctx = document.getElementById('salesChart').getContext('2d');
+            
+            if (salesChart) {
+                salesChart.destroy();
+            }
+            
+            salesChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: trendData.dates,
+                    datasets: [{
+                        label: 'Daily Revenue',
+                        data: trendData.revenues,
+                        borderColor: '#4361ee',
+                        backgroundColor: 'rgba(67, 97, 238, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    animation: {
+                        duration: 2000,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+        }
+
+        function renderTopProductsChart(topProductsData) {
+            const ctx = document.getElementById('topProductsChart').getContext('2d');
+            
+            if (topProductsChart) {
+                topProductsChart.destroy();
+            }
+            
+            topProductsChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: topProductsData.products,
+                    datasets: [{
+                        label: 'Units Sold',
+                        data: topProductsData.quantities,
+                        backgroundColor: [
+                            '#4361ee', '#7209b7', '#4cc9f0', '#f72585', '#f8961e'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    animation: {
+                        duration: 2000,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+        }
+
+        function renderRecentSales(sales) {
+            const tbody = document.getElementById('recentSalesBody');
+            
+            if (sales.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px;">No sales data available</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = sales.map(sale => `
+                <tr>
+                    <td>${sale.sale_id}</td>
+                    <td>${sale.product_name}</td>
+                    <td>${sale.quantity}</td>
+                    <td>$${sale.unit_price}</td>
+                    <td>$${sale.total_amount}</td>
+                    <td>${new Date(sale.sale_date).toLocaleDateString()}</td>
+                    <td>
+                        <button class="btn btn-danger btn-sm" onclick="deleteSale(${sale.sale_id})">
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function loadLowStockItems() {
+            const lowStockItems = allProducts.filter(p => p.quantity <= p.reorder_level);
+            const tbody = document.getElementById('lowStockBody');
+            
+            if (lowStockItems.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 40px;">No low stock items</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = lowStockItems.map(product => `
+                <tr>
+                    <td>${product.name}</td>
+                    <td>${product.quantity}</td>
+                    <td>${product.reorder_level}</td>
+                    <td>
+                        <span class="badge ${product.quantity === 0 ? 'badge-danger' : 'badge-warning'}">
+                            ${product.quantity === 0 ? 'Out of Stock' : 'Low Stock'}
+                        </span>
+                    </td>
+                    <td>
+                        <button class="btn btn-info btn-sm" onclick="quickRestock(${product.product_id})">
+                            Restock
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function populateProductDropdowns() {
+            const saleProductSelect = document.getElementById('saleProduct');
+            const inventoryProductSelect = document.getElementById('inventoryProduct');
+            
+            saleProductSelect.innerHTML = '<option value="">Select Product</option>' +
+                allProducts.map(p => `<option value="${p.product_id}">${p.name} - $${p.price} (Stock: ${p.quantity})</option>`).join('');
+            
+            inventoryProductSelect.innerHTML = '<option value="">Select Product</option>' +
+                allProducts.map(p => `<option value="${p.product_id}">${p.name} (Current: ${p.quantity})</option>`).join('');
+        }
+
+        // Modal Functions
+        function openQuickAction(type) {
+            if (type === 'sale') {
+                openSaleModal();
+            } else if (type === 'product') {
+                openProductModal();
+            } else if (type === 'inventory') {
+                openInventoryModal();
+            }
+        }
+
+        function openSaleModal() {
+            document.getElementById('saleModal').style.display = 'flex';
+        }
+
+        function closeSaleModal() {
+            document.getElementById('saleModal').style.display = 'none';
+            document.getElementById('saleForm').reset();
+        }
+
+        function openProductModal() {
+            document.getElementById('productModal').style.display = 'flex';
+        }
+
+        function closeProductModal() {
+            document.getElementById('productModal').style.display = 'none';
+            document.getElementById('productForm').reset();
+        }
+
+        function openInventoryModal() {
+            document.getElementById('inventoryModal').style.display = 'flex';
+        }
+
+        function closeInventoryModal() {
+            document.getElementById('inventoryModal').style.display = 'none';
+            document.getElementById('inventoryForm').reset();
+        }
+
+        // Form Handlers
+        async function handleQuickSale(e) {
+            e.preventDefault();
+            
+            const productId = document.getElementById('saleProduct').value;
+            const quantity = parseInt(document.getElementById('saleQuantity').value);
+            const customerName = document.getElementById('saleCustomer').value;
+            const paymentMethod = document.getElementById('salePayment').value;
+            
+            const selectedProduct = allProducts.find(p => p.product_id == productId);
+            if (!selectedProduct) {
+                showAlert('Please select a product', 'error');
+                return;
+            }
+            
+            if (quantity > selectedProduct.quantity) {
+                showAlert(`Not enough stock. Available: ${selectedProduct.quantity}`, 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/sales', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        product_id: parseInt(productId),
+                        quantity: quantity,
+                        unit_price: selectedProduct.price,
+                        employee_id: 1,
+                        customer_name: customerName,
+                        payment_method: paymentMethod
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showAlert('Sale recorded successfully!', 'success');
+                    closeSaleModal();
+                    loadDashboard();
+                } else {
+                    showAlert(result.message, 'error');
+                }
+            } catch (error) {
+                showAlert('Error recording sale', 'error');
+            }
+        }
+
+        async function handleQuickProduct(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('productName').value;
+            const category = document.getElementById('productCategory').value;
+            const price = parseFloat(document.getElementById('productPrice').value);
+            const quantity = parseInt(document.getElementById('productQuantity').value);
+            
+            try {
+                const response = await fetch('/api/products', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        name: name,
+                        category: category,
+                        description: 'New product',
+                        price: price,
+                        cost_price: price * 0.7,
+                        quantity: quantity,
+                        reorder_level: 10,
+                        sku: `SKU-${Date.now()}`
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showAlert('Product added successfully!', 'success');
+                    closeProductModal();
+                    loadDashboard();
+                } else {
+                    showAlert(result.message, 'error');
+                }
+            } catch (error) {
+                showAlert('Error adding product', 'error');
+            }
+        }
+
+        async function handleStockUpdate(e) {
+            e.preventDefault();
+            
+            const productId = document.getElementById('inventoryProduct').value;
+            const quantity = parseInt(document.getElementById('inventoryQuantity').value);
+            const reason = document.getElementById('inventoryReason').value;
+            
+            try {
+                const response = await fetch('/api/inventory/update-stock', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        product_id: parseInt(productId),
+                        quantity: quantity,
+                        reason: reason
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showAlert('Stock updated successfully!', 'success');
+                    closeInventoryModal();
+                    loadDashboard();
+                } else {
+                    showAlert(result.message, 'error');
+                }
+            } catch (error) {
+                showAlert('Error updating stock', 'error');
+            }
+        }
+
+        // Quick Actions
+        function quickRestock(productId) {
+            const product = allProducts.find(p => p.product_id == productId);
+            if (product) {
+                document.getElementById('inventoryProduct').value = productId;
+                document.getElementById('inventoryQuantity').value = product.quantity + 50;
+                openInventoryModal();
+            }
+        }
+
+        async function deleteSale(saleId) {
+            if (confirm('Are you sure you want to delete this sale?')) {
+                try {
+                    const response = await fetch(`/api/sales/${saleId}`, {
+                        method: 'DELETE'
+                    });
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        showAlert('Sale deleted successfully!', 'success');
+                        loadDashboard();
+                    } else {
+                        showAlert(result.message, 'error');
+                    }
+                } catch (error) {
+                    showAlert('Error deleting sale', 'error');
+                }
+            }
+        }
+
+        function showAlert(message, type) {
+            const existingAlerts = document.querySelectorAll('.alert');
+            existingAlerts.forEach(alert => alert.remove());
+            
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type}`;
+            alert.textContent = message;
+            
+            document.querySelector('.main-content').insertBefore(alert, document.querySelector('.main-content').firstChild);
+            
+            setTimeout(() => {
+                alert.remove();
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
